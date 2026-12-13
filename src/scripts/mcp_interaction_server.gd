@@ -1,5 +1,9 @@
 extends Node
 
+# The bridge dispatches JSON values to game objects whose types are known only at runtime.
+# Keep these exceptions local to the injected script, leaving project warnings intact.
+@warning_ignore_start("untyped_declaration", "unsafe_property_access", "unsafe_method_access", "unsafe_cast", "unsafe_call_argument")
+
 # MCP Interaction Server - TCP server for game interaction
 # Runs as an autoload inside the Godot game, accepting JSON commands over TCP.
 # No class_name to avoid autoload conflict.
@@ -576,11 +580,10 @@ func _cmd_eval(params: Dictionary) -> void:
 	# Wrap user code in a function so we can capture the return value
 	var script_source: String = """extends Node
 
-func execute():
-	var __result = null
-	__result = await _run()
-	return __result
+func execute() -> Variant:
+	return await _run()
 
+@warning_ignore("untyped_declaration")
 func _run():
 %s
 """ % [_indent_code(code)]
@@ -3781,6 +3784,7 @@ func _cmd_canvas_draw(params: Dictionary) -> void:
 func _create_draw_script() -> GDScript:
 	var s: GDScript = GDScript.new()
 	s.source_code = """extends Node2D
+@warning_ignore_start("untyped_declaration", "unsafe_property_access", "unsafe_method_access", "unsafe_call_argument")
 var draw_commands: Array = []
 func _draw():
 	for cmd in draw_commands:

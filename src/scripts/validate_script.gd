@@ -14,7 +14,7 @@ func _init() -> void:
 	var stub_path := "res://.godot/mcp_validator_%s.gd" % get_instance_id()
 	_placeholder.take_over_path(stub_path)
 	for property: Dictionary in ProjectSettings.get_property_list():
-		var key := String(property["name"])
+		var key := str(property["name"])
 		if key.begins_with("autoload/"):
 			var setting := str(ProjectSettings.get_setting(key))
 			_autoload_settings[key] = setting
@@ -49,4 +49,4 @@ func _initialize() -> void:
 # Godot 4.8 reports abstract scripts as not instantiable even when they compile.
 # is_abstract() stays false for a script that failed to compile, and it does not exist before 4.5.
 func _is_compiled_abstract(script: GDScript) -> bool:
-	return script.has_method("is_abstract") and bool(script.call("is_abstract"))
+	return script.has_method("is_abstract") and script.call("is_abstract") == true
