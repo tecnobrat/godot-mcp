@@ -958,6 +958,8 @@ Install GUT or gdUnit4 in the Godot project, then call `run_project_tests` with
 installed. `testPaths` narrows the run to project-relative files or directories.
 The default timeout covers both import and testing and can be set with `timeoutMs`.
 Read `status`, the test counts, and failure details to determine the outcome.
+gdUnit4 needs write access to the project root. The server creates a hidden
+`.godot-mcp-tests-*` directory there for each run and removes it afterward.
 
 Call `lookup_godot_api` with a `query` such as `Node.add_child` or `Vector2`.
 Use `className` for a type-specific search that includes inherited members,
@@ -982,6 +984,8 @@ boundary checks, symbolic link escapes, project scaffolding, schema validation
 and cursor pagination. Set `GODOT_SMOKE_PATH` to the full path of a Godot 4.4+
 executable to enable the live integration tests. They create temporary projects,
 edit scenes and resources, and run a headless game through the stdio server.
+To exercise the real gdUnit4 runner, also set `GDUNIT4_SMOKE_PATH` to an
+`addons/gdUnit4` directory. The test copies it into a temporary project.
 The `capture_movie` integration tests also need a display, so they are skipped
 on Linux when neither `DISPLAY` nor `WAYLAND_DISPLAY` is set.
 
