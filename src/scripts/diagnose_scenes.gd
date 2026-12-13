@@ -1,4 +1,4 @@
-extends MainLoop
+extends "diagnostic_scene_tree.gd"
 
 const SceneDependencies = preload("scene_dependencies.gd")
 const MAX_DEPENDENCIES := 256
@@ -7,11 +7,13 @@ const MAX_INSTANCE_DEPTH := 64
 
 
 func _initialize() -> void:
+    _restore_autoload_settings()
     var args := OS.get_cmdline_user_args()
     var input: Variant = JSON.parse_string(args[0]) if args.size() == 1 else null
     var params: Dictionary = input if input is Dictionary else {}
     if not params.get("scenePaths") is Array:
         printerr("Expected scenePaths and limit in one JSON argument after --")
+        quit(1)
         return
     var checked := {}
     var requested_limit: int = params.get("limit", 10)
@@ -29,10 +31,7 @@ func _initialize() -> void:
             result = _diagnose(path, limit)
         printerr("MCP_SCENE_END ", index)
         print("MCP_SCENE_DIAGNOSTICS ", JSON.stringify(result))
-
-
-func _process(_delta: float) -> bool:
-    return true
+    quit()
 
 
 func _diagnose(path: String, limit: int) -> Dictionary:

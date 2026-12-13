@@ -32,7 +32,7 @@ try {
     path.join(__dirname, '..', 'build', 'scripts', 'validate_script.gd')
   );
 
-  for (const script of ['diagnose_scenes.gd', 'scene_dependencies.gd']) {
+  for (const script of ['diagnostic_scene_tree.gd', 'diagnose_scenes.gd', 'scene_dependencies.gd']) {
     fs.copyFileSync(
       path.join(__dirname, '..', 'src', 'scripts', script),
       path.join(__dirname, '..', 'build', 'scripts', script),
