@@ -1,4 +1,4 @@
-extends MainLoop
+extends "diagnostic_scene_tree.gd"
 
 const SceneDependencies = preload("scene_dependencies.gd")
 const MAX_DEPENDENCIES := 256
@@ -7,16 +7,21 @@ const MAX_INSTANCE_DEPTH := 64
 
 
 func _initialize() -> void:
+    _restore_autoload_settings()
     var args := OS.get_cmdline_user_args()
-    var params: Variant = JSON.parse_string(args[0]) if args.size() == 1 else null
-    if not params is Dictionary or not params.get("scenePaths") is Array:
+    var input: Variant = JSON.parse_string(args[0]) if args.size() == 1 else null
+    var params: Dictionary = input if input is Dictionary else {}
+    if not params.get("scenePaths") is Array:
         printerr("Expected scenePaths and limit in one JSON argument after --")
+        quit(1)
         return
     var checked := {}
-    var limit := clampi(int(params.get("limit", 10)), 1, 50)
+    var requested_limit: int = params.get("limit", 10)
+    var limit := clampi(requested_limit, 1, 50)
+    var paths: Array = params.scenePaths
     ResourceLoader.set_abort_on_missing_resources(true)
-    for index: int in params.scenePaths.size():
-        var path: String = params.scenePaths[index]
+    for index: int in paths.size():
+        var path: String = paths[index]
         printerr("MCP_SCENE_BEGIN ", index)
         var result: Dictionary
         if checked.has(path):
@@ -26,10 +31,7 @@ func _initialize() -> void:
             result = _diagnose(path, limit)
         printerr("MCP_SCENE_END ", index)
         print("MCP_SCENE_DIAGNOSTICS ", JSON.stringify(result))
-
-
-func _process(_delta: float) -> bool:
-    return true
+    quit()
 
 
 func _diagnose(path: String, limit: int) -> Dictionary:
@@ -50,14 +52,15 @@ func _diagnose(path: String, limit: int) -> Dictionary:
         check["connectionCount"] = state.get_connection_count()
         _validate_nodes(scene, ".", {}, {}, check, limit)
     check["dependencyCount"] = dependencies.size()
+    var details: Array = check.dependencies
     for dependency: Dictionary in dependencies:
         if dependency["status"] != "resolved" or dependency["resolution"] != "path":
-            check.dependencies.append(dependency)
+            details.append(dependency)
     for dependency: Dictionary in dependencies:
         if dependency["status"] == "resolved" and dependency["resolution"] == "path":
-            check.dependencies.append(dependency)
-    if check.dependencies.size() > limit:
-        check.dependencies.resize(limit)
+            details.append(dependency)
+    if details.size() > limit:
+        details.resize(limit)
         check["truncated"] = true
     return check
 
@@ -78,8 +81,8 @@ func _check_dependencies(path: String, check: Dictionary, limit: int) -> Array[D
             dependencies.append(dependency)
             var resolved: String = dependency["resolvedPath"]
             if dependency["status"] != "resolved":
-                var target := resolved if not resolved.is_empty() else String(dependency.get("uid", reference))
-                _issue(check, limit, "dependency_" + dependency["status"], "Dependency could not be resolved: " + target, resource)
+                var target := resolved if not resolved.is_empty() else str(dependency.get("uid", reference))
+                _issue(check, limit, "dependency_" + str(dependency["status"]), "Dependency could not be resolved: " + target, resource)
             elif not visited.has(resolved):
                 visited[resolved] = true
                 pending.append(resolved)
@@ -140,8 +143,9 @@ func _node_key(prefix: String, path: NodePath) -> String:
 func _issue(check: Dictionary, limit: int, code: String, message: String, file: String) -> void:
     check["status"] = "errors"
     check["diagnosticCount"] += 1
-    if check.diagnostics.size() < limit:
-        check.diagnostics.append({"code": code, "message": message.left(800), "file": file.left(1024)})
+    var diagnostics: Array = check.diagnostics
+    if diagnostics.size() < limit:
+        diagnostics.append({"code": code, "message": message.left(800), "file": file.left(1024)})
     if check["diagnosticCount"] > limit or message.length() > 800 or file.length() > 1024:
         check["truncated"] = true
 

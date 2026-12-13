@@ -13,6 +13,9 @@ function createGame() {
   const config = [
     'config_version=5', '[application]', 'run/main_scene="res://main.tscn"',
     '[debug]', 'file_logging/enable_file_logging=false',
+    'gdscript/warnings/untyped_declaration=2', 'gdscript/warnings/unsafe_property_access=2',
+    'gdscript/warnings/unsafe_method_access=2', 'gdscript/warnings/unsafe_cast=2',
+    'gdscript/warnings/unsafe_call_argument=2', 'gdscript/warnings/unsafe_void_return=2',
   ].join('\n') + '\n';
   writeFileSync(join(projectPath, 'project.godot'), config);
   writeFileSync(join(projectPath, 'main.tscn'), [
@@ -83,6 +86,8 @@ it.skipIf(!process.env.GODOT_SMOKE_PATH)('controls independent headless games th
     expect(pid).toBeGreaterThan(0);
     expect(otherPid).toBeGreaterThan(0);
     expect(otherPid).not.toBe(pid);
+    expect(await read('game_eval', { code: 'return 42' })).toMatchObject({ result: 42 });
+    expect(await read('validate_script', { projectPath, scriptPath: 'main.gd' })).toMatchObject({ valid: true });
     const ui = await read('game_get_ui');
     const uiPaths = ui.elements.map((element: { path: string }) => element.path);
     expect(uiPaths).toContain(nodePath + '/Visible');
@@ -94,8 +99,9 @@ it.skipIf(!process.env.GODOT_SMOKE_PATH)('controls independent headless games th
     await read('game_time_scale', { action: 'set', timeScale: 0.01 });
     expect(await read('game_await_signal', { nodePath, signalName: 'tree_exiting', timeout: 0.1 })).toMatchObject({ received: false, timeout: true });
     await read('game_time_scale', { action: 'set', timeScale: 1 });
-    writeFileSync(join(projectPath, 'broken.gd'), 'extends Node\nfunc invalid(\n');
-    const diagnostics = await read('get_project_diagnostics', { projectPath, scriptPaths: ['res://broken.gd'] });
+    writeFileSync(join(projectPath, 'broken.gd'), 'extends Node\nvar untyped = 1\n');
+    const diagnostics = await read('get_project_diagnostics', { projectPath, scriptPaths: ['res://broken.gd'], scenePaths: ['main.tscn'] });
+    expect(diagnostics.scenes).toMatchObject({ status: 'ok', checkedCount: 1 });
     expect(diagnostics.import).toMatchObject({ exitCode: 0 });
     expect(diagnostics.scripts).toMatchObject({ status: 'errors', fileCount: 1, filesWithErrors: 1,
       diagnostics: expect.arrayContaining([expect.objectContaining({ file: 'res://broken.gd' })]) });

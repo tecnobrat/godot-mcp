@@ -1,7 +1,7 @@
 import { spawn } from 'child_process';
 import { lstat, mkdtemp, open, readdir, rm } from 'fs/promises';
 import { tmpdir } from 'os';
-import { isAbsolute, join, relative, resolve, sep } from 'path';
+import { basename, isAbsolute, join, relative, resolve, sep } from 'path';
 import { stripVTControlCharacters } from 'util';
 import { parseProjectTestReport } from './project-test-report.js';
 import { canonicalPath, isPathWithinAllowedRoots, isPathWithinRoot } from './security.js';
@@ -192,8 +192,11 @@ export async function runProjectTests(args: Record<string, unknown>, executable:
   activeRuns.add(root);
   let reportDirectory: string | undefined;
   try {
-    reportDirectory = canonicalPath(await mkdtemp(join(tmpdir(), 'godot-mcp-tests-')));
-    const reportRoot = reportDirectory.split(sep).join('/');
+    // gdUnit4 interprets a leading slash as res://, even for absolute Unix paths.
+    // Give it a private, hidden project directory and read that same directory below.
+    reportDirectory = selected === 'gdunit4'
+      ? await mkdtemp(join(root, '.godot-mcp-tests-'))
+      : canonicalPath(await mkdtemp(join(tmpdir(), 'godot-mcp-tests-')));
     const cli = ['--headless', '--path', root];
     const deadline = performance.now() + timeoutMs;
     const imported = importProject ? await runGodot(executable, [...cli, '--quiet', '--import'], root, timeoutMs, 'import') : null;
@@ -220,8 +223,8 @@ export async function runProjectTests(args: Record<string, unknown>, executable:
 
     const script = `res://${RUNNER_SCRIPTS[selected]}`;
     const frameworkArgs = selected === 'gut'
-      ? ['--', '-gexit', '-gdisable_colors', '-gjunit_xml_file', `${reportRoot}/results.xml`]
-      : ['-c', '-rd', reportRoot, '-rc', '1', '--ignoreHeadlessMode'];
+      ? ['--', '-gexit', '-gdisable_colors', '-gjunit_xml_file', `${reportDirectory.split(sep).join('/')}/results.xml`]
+      : ['-c', '-rd', `res://${basename(reportDirectory)}`, '-rc', '1', '--ignoreHeadlessMode'];
     const tested = await runGodot(executable, [...cli, '--script', script, ...frameworkArgs, ...runnerArgs], root, Math.max(1, remaining), 'test');
     if (tested.timedOut) return result('timed_out', 'test', tested, timeoutError);
     if (tested.processError || tested.signal) return result('error', 'test', tested, processProblem(tested));

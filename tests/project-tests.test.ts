@@ -1,5 +1,5 @@
 import { spawn } from 'child_process';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,8 +32,10 @@ if (args.includes('--import')) {
   if (options.xml !== undefined) {
     let output;
     if (args.includes('-rd')) {
-      const reportDir = path.join(args[args.indexOf('-rd') + 1], 'report_1');
-      fs.mkdirSync(reportDir);
+      // gdUnit4 6.2 treats both res:// and a leading slash as project-relative.
+      const base = args[args.indexOf('-rd') + 1].replace(/^res:\/\//, '').replace(/^\//, '');
+      const reportDir = path.join(process.cwd(), base, 'report_1');
+      fs.mkdirSync(reportDir, { recursive: true });
       output = path.join(reportDir, 'results.xml');
     } else {
       output = args[args.indexOf('-gjunit_xml_file') + 1];
@@ -128,6 +130,18 @@ describe('headless project tests', () => {
       failures: [{ kind: 'failure', details: 'failure 1' }, { kind: 'failure', details: 'failure 2' }, { kind: 'error', details: 'Unexpected node state' }],
     });
     expect(spawnGodot.mock.calls[0][1]).toContain('--ignoreHeadlessMode');
+  });
+
+  it('reads gdUnit4 reports under res:// and removes only its own directory', async () => {
+    await installGdunit();
+    await mkdir(join(project, '.godot-mcp-tests-existing'));
+    const before = await readdir(project);
+    const result = await run({ framework: 'gdunit4' });
+
+    expect(result).toMatchObject({ status: 'passed', reportStatus: 'available', counts: { tests: 1, passed: 1 } });
+    const args = spawnGodot.mock.calls[1][1] as string[];
+    expect(args[args.indexOf('-rd') + 1]).toMatch(/^res:\/\/\.godot-mcp-tests-[a-zA-Z0-9]+$/);
+    expect(await readdir(project)).toEqual(before);
   });
 
   it('distinguishes confirmed gdUnit4 empty discovery from an unexpectedly absent report', async () => {

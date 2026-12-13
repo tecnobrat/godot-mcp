@@ -103,9 +103,11 @@ describe.skipIf(!process.env.GODOT_SMOKE_PATH)('Godot scene authoring', () => {
   }, 120_000);
 
   it('reports scene loads and dependency resolution without running scene or autoload lifecycle callbacks', async () => {
-    write('project.godot', 'config_version=5\n[autoload]\nCallbacks="*res://callbacks.gd"\n');
+    write('project.godot', 'config_version=5\n[autoload]\nCallbacks="*res://callbacks.gd"\nLog="*res://log.gd"\n');
+    write('log.gd', 'extends Node\nvar level: int = 1\n');
     write('silent.gd', 'extends Node\n');
     write('callbacks.gd', 'extends Node\n' +
+      'func current_level() -> int:\n    return Log.level\n' +
       'func _init():\n    record_callback()\n' +
       'func _enter_tree():\n    record_callback()\n' +
       'func _ready():\n    record_callback()\n' +
